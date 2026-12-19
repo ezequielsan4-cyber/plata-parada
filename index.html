@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plata parada en el depósito | Encargado Digital</title>
+<meta name="description" content="App gratis: descubre qué productos no se venden y cuánto dinero tienes parado en el depósito.">
+<style>
+  :root { --ama:#FFD400; --neg:#111; --gris:#f4f4f2; --rojo:#dc2626; --verde:#16a34a; --nar:#d97706; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--gris); color:var(--neg); }
+  header { background:var(--neg); color:#fff; padding:14px 18px; display:flex; align-items:center; gap:12px; }
+  .logo { background:var(--ama); color:var(--neg); font-weight:900; padding:4px 9px; border-radius:6px; }
+  header h1 { font-size:1.1rem; margin:0; }
+  main { max-width:520px; margin:0 auto; padding:18px 14px 40px; }
+  h2 { font-size:1.5rem; margin:4px 0; }
+  p.sub { margin:0 0 14px; color:#555; }
+  .total { background:var(--neg); color:#fff; border-radius:14px; padding:16px; text-align:center; margin-bottom:14px; }
+  .total .n { font-size:2.6rem; font-weight:900; color:var(--ama); }
+  .total small { display:block; color:#ccc; }
+  .card { background:#fff; border-radius:12px; padding:12px; margin-bottom:10px; border-left:8px solid #ccc; }
+  .card.rojo { border-color:var(--rojo); } .card.nar { border-color:var(--nar); } .card.verde { border-color:var(--verde); }
+  .fila { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-top:8px; }
+  label { font-size:.75rem; color:#555; display:block; }
+  input { width:100%; font-size:1.05rem; padding:8px; border:2px solid #ddd; border-radius:8px; }
+  input.nombre { font-weight:700; }
+  .res { margin-top:8px; font-weight:700; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .chip { padding:3px 8px; border-radius:20px; color:#fff; font-size:.8rem; white-space:nowrap; }
+  .rojo .chip { background:var(--rojo); } .nar .chip { background:var(--nar); } .verde .chip { background:var(--verde); }
+  button { font:inherit; border:0; border-radius:10px; padding:12px; cursor:pointer; }
+  .add { width:100%; background:var(--ama); font-weight:800; font-size:1rem; }
+  .del { background:none; color:#999; padding:2px 6px; font-size:1.1rem; }
+  .ayuda { font-size:.85rem; color:#555; margin:14px 0; }
+  footer { text-align:center; color:#777; font-size:.85rem; margin-top:24px; }
+  footer a { color:#111; }
+</style>
+</head>
+<body>
+<header><span class="logo">ED</span><h1>Encargado Digital</h1></header>
+<main>
+  <h2>¿Cuánta plata tienes parada?</h2>
+  <p class="sub">Carga tus productos y te digo cuántos días te dura cada uno y cuánto dinero está quieto en el depósito.</p>
+
+  <div class="total">
+    <small>Dinero en productos que tardan más de 30 días en venderse</small>
+    <div class="n" id="total">$0</div>
+    <small id="resumen"></small>
+  </div>
+
+  <div id="lista"></div>
+  <button class="add" id="agregar">+ Agregar producto</button>
+
+  <p class="ayuda">🟢 se vende en menos de 15 días · 🟠 de 15 a 30 días · 🔴 más de 30 días: no compres más y ponlo en oferta.</p>
+
+  <footer>Hecho por <a href="https://www.youtube.com/@EncargadoDigital">@EncargadoDigital</a>. Los datos quedan solo en tu teléfono.</footer>
+</main>
+<script>
+  const CLAVE = 'ed-plata-parada';
+  const ejemplo = [
+    { nombre:'Gaseosa 2 L', stock:24, semana:30, costo:1200 },
+    { nombre:'Salsa picante', stock:36, semana:2, costo:900 },
+    { nombre:'Galletas surtidas', stock:40, semana:12, costo:700 }
+  ];
+  let prods;
+  try { prods = JSON.parse(localStorage.getItem(CLAVE)) || ejemplo; } catch (e) { prods = ejemplo; }
+  const plata = n => '$' + String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+  const guardar = () => localStorage.setItem(CLAVE, JSON.stringify(prods));
+
+  function calc(p) {
+    const stock = Math.max(0, +p.stock || 0), semana = Math.max(0, +p.semana || 0), costo = Math.max(0, +p.costo || 0);
+    const dias = semana > 0 ? stock / (semana / 7) : Infinity;
+    return { dias, valor: stock * costo, color: dias > 30 ? 'rojo' : dias >= 15 ? 'nar' : 'verde' };
+  }
+
+  function totales() {
+    let total = 0, lentos = 0;
+    prods.forEach(p => { const r = calc(p); if (r.dias > 30) { total += r.valor; lentos++; } });
+    document.getElementById('total').textContent = plata(total);
+    document.getElementById('resumen').textContent = lentos === 1 ? '1 producto no rota' : lentos + ' productos no rotan';
+  }
+
+  function pintar() {
+    const lista = document.getElementById('lista');
+    lista.replaceChildren();
+    prods.forEach((p, i) => {
+      const card = document.createElement('div');
+      const campo = (k, txt, tipo) => {
+        const w = document.createElement('div');
+        const l = document.createElement('label'); l.textContent = txt;
+        const inp = document.createElement('input');
+        inp.type = tipo; inp.value = p[k]; if (tipo === 'number') { inp.min = 0; inp.step = 'any'; inp.inputMode = 'decimal'; }
+        inp.addEventListener('input', () => { p[k] = tipo === 'number' ? inp.value : inp.value; guardar(); actualizar(); });
+        w.append(l, inp); return { w, inp };
+      };
+      const top = document.createElement('div'); top.style.display = 'flex'; top.style.gap = '6px';
+      const n = campo('nombre', 'Producto', 'text'); n.inp.className = 'nombre'; n.w.style.flex = '1';
+      const del = document.createElement('button'); del.className = 'del'; del.textContent = '✕'; del.title = 'Quitar';
+      del.addEventListener('click', () => { prods.splice(i, 1); guardar(); pintar(); });
+      top.append(n.w, del);
+      const fila = document.createElement('div'); fila.className = 'fila';
+      fila.append(campo('stock', 'Stock (unid.)', 'number').w, campo('semana', 'Venta por semana', 'number').w, campo('costo', 'Costo unidad', 'number').w);
+      const res = document.createElement('div'); res.className = 'res';
+      const txt = document.createElement('span'); const chip = document.createElement('span'); chip.className = 'chip';
+      res.append(txt, chip);
+      card.append(top, fila, res);
+      function actualizar() {
+        const r = calc(p);
+        card.className = 'card ' + r.color;
+        txt.textContent = plata(r.valor) + ' en depósito';
+        chip.textContent = r.dias === Infinity ? 'no se vende' : 'dura ' + Math.round(r.dias) + ' días';
+        totales();
+      }
+      lista.append(card); actualizar();
+    });
+    totales();
+  }
+
+  document.getElementById('agregar').addEventListener('click', () => {
+    prods.push({ nombre:'', stock:'', semana:'', costo:'' }); guardar(); pintar();
+    const ins = document.querySelectorAll('input.nombre'); ins[ins.length - 1].focus();
+  });
+  pintar();
+</script>
+</body>
+</html>
